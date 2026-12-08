@@ -68,13 +68,13 @@ const stories: Story[] = [
   }
 ];
 
-const stages = ["语篇理解", "自主续写", "范文参考", "匿名展廊"] as const;
+const stages = ["语篇理解", "八步框架搭建", "自主续写", "范文参考", "匿名展廊"] as const;
 
 export default function App() {
   const [hasStarted, setHasStarted] = useState(false);
   const [role, setRole] = useState<"student" | "teacher">("student");
   const [questOpen, setQuestOpen] = useState(false);
-  const [questProgress, setQuestProgress] = useLocalStorage<string[]>("storyforge-quest-progress-v2", []);
+  const [questProgress, setQuestProgress] = useLocalStorage<string[]>("storyforge-quest-progress-v3", []);
   const [victoryLevel, setVictoryLevel] = useState<number | null>(null);
   const [libraryView, setLibraryView] = useState(false);
   const [storyIndex, setStoryIndex] = useState(0);
@@ -128,9 +128,10 @@ export default function App() {
 
   const content = useMemo(() => {
     if (stage === "语篇理解") return <Reading story={story} checked={checked} setChecked={setChecked} prompt={story.prompts[promptIndex % story.prompts.length]} nextPrompt={() => setPromptIndex(v => v + 1)} awardFlower={awardFlower} />;
+    if (stage === "八步框架搭建") return <EightStepFramework story={story} onComplete={() => completeQuest(1)} />;
     if (stage === "自主续写") return <IndependentWriting story={story} writingOpenings={story.writingOpenings} onDraftChange={setCurrentDraft} onGoToGallery={() => setStage("匿名展廊")} />;
-    if (stage === "范文参考") return <><ModelEssayPanel storyId={story.id} draft={currentDraft} /><QuestCompleteButton label="完成范文研读" onComplete={() => completeQuest(2)} /></>;
-    return <><AnonymousGallery storyId={story.id} draft={currentDraft} onGoToWriting={() => setStage("自主续写")} awardFlowers={awardFlower} /><QuestCompleteButton label="完成作品分享" onComplete={() => completeQuest(3)} /></>;
+    if (stage === "范文参考") return <><ModelEssayPanel storyId={story.id} draft={currentDraft} /><QuestCompleteButton label="完成范文研读" onComplete={() => completeQuest(3)} /></>;
+    return <><AnonymousGallery storyId={story.id} draft={currentDraft} onGoToWriting={() => setStage("自主续写")} awardFlowers={awardFlower} /><QuestCompleteButton label="完成作品分享" onComplete={() => completeQuest(4)} /></>;
   }, [stage, story, checked, promptIndex, currentDraft,flowers,awarded,questProgress]);
 
   useEffect(() => {
@@ -138,7 +139,7 @@ export default function App() {
   }, [checked, role, questOpen, stageIndex]);
 
   useEffect(() => {
-    if (role === "student" && questOpen && stageIndex === 1 && currentDraft?.status === "submitted" && !completedLevels[1]) completeQuest(1);
+    if (role === "student" && questOpen && stageIndex === 2 && currentDraft?.status === "submitted" && !completedLevels[2]) completeQuest(2);
   }, [currentDraft?.status, role, questOpen, stageIndex]);
 
   if (!hasStarted) return <><WordLookupText text="" /><StartScreen onStart={selectedRole => { setRole(selectedRole); setHasStarted(true); }} /></>;
@@ -176,7 +177,7 @@ export default function App() {
 
     <footer><div className="brand"><span>Story</span>Forge</div><p>让阅读留下证据，让续写拥有方向。</p><button onClick={()=>setLibraryOpen(true)}>打开班级表达库 <ArrowRight size={16}/></button></footer>
 
-    {libraryOpen && <div className="modal-backdrop corpus-backdrop" onMouseDown={()=>setLibraryOpen(false)}><section className="modal corpus-modal" onMouseDown={e=>e.stopPropagation()}><ExpressionBank onClose={()=>setLibraryOpen(false)} draft={currentDraft}/></section></div>}
+    {libraryOpen && <div className="modal-backdrop corpus-backdrop" onMouseDown={()=>setLibraryOpen(false)}><section className="modal corpus-modal" onMouseDown={e=>e.stopPropagation()}><ExpressionBank onClose={()=>setLibraryOpen(false)}/></section></div>}
     {accountView && <div className="modal-backdrop" onMouseDown={()=>setAccountView(null)}><section className="modal account-modal" onMouseDown={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setAccountView(null)} aria-label="关闭"><X/></button>{accountView === "record" ? <><span className="eyebrow">LEARNING RECORD</span><h2>我的学习记录</h2><div className="record-summary"><div><strong>3</strong><span>已读语篇</span></div><div><strong>68%</strong><span>平均完成度</span></div><div><strong>7</strong><span>收藏表达</span></div></div><div className="account-list">{stories.map((item,index)=><button key={item.id} onClick={()=>{switchStory(index);setAccountView(null);document.querySelector("#workshop")?.scrollIntoView({behavior:"smooth"})}}><span>0{item.id}</span><div><strong>{item.label}</strong><small>{index===0?"学习中 · 40%":"尚未开始"}</small></div><ArrowRight size={18}/></button>)}</div></> : <><span className="eyebrow">MY DRAFTS</span><h2>草稿箱</h2><div className="account-list"><button onClick={()=>{switchStory(0);switchStage("自主续写");setAccountView(null)}}><span>01</span><div><strong>The Lantern at the Station</strong><small>续写草稿 · 刚刚编辑</small></div><ArrowRight size={18}/></button><div className="empty-draft"><PenLine/><p>其余语篇还没有草稿</p><small>进入自主续写后，草稿会自动保存。</small></div></div></>}</section></div>}
     {victoryLevel !== null && <VictoryOverlay level={victoryLevel} onContinue={() => { const next = victoryLevel + 1; setVictoryLevel(null); if (next < stages.length) { setStage(stages[next]); setQuestOpen(true); } else { setQuestOpen(false); } window.scrollTo({ top: 0, behavior: "smooth" }); }} onMap={() => { setVictoryLevel(null); setQuestOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
   </div>;
@@ -223,8 +224,8 @@ function StartScreen({ onStart }: { onStart: (role: "student" | "teacher") => vo
 }
 
 function StudentQuestMap({ stages: questStages, completed, onSelect }: { stages: typeof stages; completed: boolean[]; onSelect: (index: number) => void }) {
-  const labels = ["阅读营地", "线索密林", "续写工坊", "范文塔楼", "作品广场"];
-  const landmarks = ["⛺", "🌲", "✎", "🏰", "★"];
+  const labels = ["阅读营地", "八步故事树", "续写工坊", "范文塔楼", "作品广场"];
+  const landmarks = ["⛺", "🌳", "✎", "🏰", "★"];
   return <section className="quest-map retro-desktop" aria-label="学生闯关地图">
     <div className="quest-map__window retro-window"><div className="retro-titlebar"><span>My Story Journey</span><div><i>_</i><i>□</i><i>×</i></div></div><div className="retro-menubar"><span>File</span><span>Edit</span><span>View</span><span>Mission</span><span>Help</span></div>
     <div className="quest-map__intro"><span>STUDENT QUEST · 学生闯关模式</span><h1>故事岛探险地图</h1><p>从海边码头出发，沿着线索小径解锁五个读后续写任务。</p></div>
@@ -247,8 +248,24 @@ function QuestCompleteButton({ label, onComplete }: { label: string; onComplete:
   return <div className="quest-complete"><span>READY TO CLEAR?</span><h3>确认你已经完成本关学习任务</h3><button onClick={onComplete}><Sparkles size={17}/>{label}并领取奖励</button></div>;
 }
 
+function EightStepFramework({ story, onComplete }: { story: Story; onComplete: () => void }) {
+  const steps = [
+    ["01", "Stasis · 常态", "故事开始时，人物处于怎样的生活状态？"],
+    ["02", "Trigger · 触发", "什么事件打破了原来的平衡？"],
+    ["03", "Quest · 目标", "人物接下来最想完成什么？"],
+    ["04", "Surprise · 意外", "原文出现了什么阻碍或意外？"],
+    ["05", "Critical Choice · 关键选择", "人物必须作出什么决定？"],
+    ["06", "Climax · 高潮", "哪个行动会让矛盾达到最高点？"],
+    ["07", "Reversal · 转机", "局面会因什么细节发生变化？"],
+    ["08", "Resolution · 结局", "故事如何解决矛盾并回应主题？"],
+  ];
+  const [answers, setAnswers] = useLocalStorage<string[]>(`storyforge-eight-step-${story.id}`, Array(8).fill(""));
+  const finished = answers.every(answer => answer.trim().length > 0);
+  return <div className="eight-step-framework"><header><span>EIGHT-POINT STORY ARC · 八步写作法</span><h3>先搭故事骨架，再开始续写</h3><p>前几步从原文中寻找，后几步结合段首句推导，让续写沿着原文的因果链自然发展。</p></header><div className="eight-step-grid">{steps.map(([number,title,prompt],index)=><label key={title}><b>{number}</b><strong>{title}</strong><span>{prompt}</span><textarea value={answers[index] || ""} onChange={event=>setAnswers(answers.map((answer,answerIndex)=>answerIndex===index?event.target.value:answer))} placeholder={index<4?"从原文提取关键信息……":"结合原文与段首句进行推导……"}/></label>)}</div><div className="quest-complete"><span>FRAMEWORK CHECK</span><h3>{finished ? "八个步骤已经完成，可以进入自主续写" : "请先完成八个步骤的故事骨架"}</h3><button disabled={!finished} onClick={onComplete}><Sparkles size={17}/>完成框架搭建并领取奖励</button></div></div>;
+}
+
 function VictoryOverlay({ level, onContinue, onMap }: { level: number; onContinue: () => void; onMap: () => void }) {
-  const rewards = ["阅读证据徽章", "独立写作者徽章", "范文观察者徽章", "故事分享者徽章"];
+  const rewards = ["阅读证据徽章", "故事架构师徽章", "独立写作者徽章", "范文观察者徽章", "故事分享者徽章"];
   const hasNext = level < stages.length - 1;
   return <div className="victory-overlay" role="dialog" aria-modal="true"><div className="victory-confetti" aria-hidden="true">{Array.from({length:18},(_,index)=><i key={index}/>)}</div><section className="victory-card retro-window"><div className="retro-titlebar"><span>Victory.exe</span><div><i>×</i></div></div><span className="victory-label">VICTORY!</span><div className="victory-avatars"><img src={pixelCompanionBlackCutout} alt="正在跳舞庆祝的像素学习搭档一"/><b>★</b><img src={pixelCompanionPinkCutout} alt="正在跳舞庆祝的像素学习搭档二"/></div><p>LEVEL {level + 1} CLEARED</p><h2>{rewards[level]}已解锁</h2><small>{hasNext ? `下一关「${stages[level + 1]}」现在可以进入。` : "全部关卡完成，故事旅程圆满通关！"}</small><div className="victory-actions"><button className="victory-primary" onClick={onContinue}>{hasNext ? <>进入下一关 <ArrowRight size={18}/></> : "完成全部旅程"}</button><button onClick={onMap}>返回关卡地图</button></div></section></div>;
 }
@@ -263,14 +280,20 @@ function TeacherWorkspace({ onSwitchRole, onOpenCorpus, corpusOpen, closeCorpus,
     <main className="teacher-workspace">
       <section className="teacher-hero"><div><span>CLASSROOM MANAGEMENT</span><h1>Teacher<br/>Workspace</h1><p>在这里管理班级语料、写作反馈与学习进度，清楚掌握每一项课堂任务。</p></div><div className="teacher-summary"><div><strong>34</strong><span>班级学生</span></div><div><strong>07</strong><span>待审核表达</span></div><div><strong>12</strong><span>待评价作品</span></div></div></section>
       <section className="teacher-grid">
-        <article><span><Database/>01</span><h2>语料审核</h2><p>审核学生自主投稿与AI提取的候选表达，确认语境、准确性和迁移价值。</p><button onClick={onOpenCorpus}>打开审核区 <ArrowRight size={16}/></button></article>
-        <article><span><ClipboardCheck/>02</span><h2>评价校准</h2><p>区分AI语言检查、学生自评、同伴反馈与教师高阶评价的职责。</p><button onClick={() => setActivePanel("assessment")}>查看评价流程 <ArrowRight size={16}/></button></article>
-        <article><span><Users/>03</span><h2>学习进度</h2><p>关注学生是否完成语篇理解、自主续写、范文研读与作品分享。</p><button onClick={() => setActivePanel("progress")}>查看班级进度 <ArrowRight size={16}/></button></article>
+        <article><span><Database/>01</span><h2>语料审核</h2><p>审核学生自主投稿的候选表达，确认语境、准确性和迁移价值。</p><button onClick={onOpenCorpus}>打开审核区 <ArrowRight size={16}/></button></article>
+        <article><span><ClipboardCheck/>02</span><h2>评价校准</h2><p>协调学生自评、同伴反馈与教师评价，帮助学生持续改进写作。</p><button onClick={() => setActivePanel("assessment")}>查看评价流程 <ArrowRight size={16}/></button></article>
+        <article><span><Users/>03</span><h2>学习进度</h2><p>关注学生是否完成语篇理解、八步框架、自主续写、范文研读与作品分享。</p><button onClick={() => setActivePanel("progress")}>查看班级进度 <ArrowRight size={16}/></button></article>
       </section>
-      <section className="teacher-review"><header><div><span>REVIEW QUEUE</span><h2>今日待处理</h2></div><small>点击记录进入对应审核环节</small></header><div><button onClick={onOpenCorpus}><b>语料候选</b><span>“Her heart pounding, she took a hesitant step...”</span><em>去审核 <ArrowRight size={14}/></em></button><button onClick={() => { setFeedbackSubmitted(false); setActivePanel("review"); }}><b>教师评价</b><span>The Lost Christmas Gifts · Writer 01</span><em>去反馈 <ArrowRight size={14}/></em></button><button onClick={() => { setGalleryDecision(null); setActivePanel("gallery"); }}><b>展廊推荐</b><span>Holes in the Fence · Writer 08</span><em>去确认 <ArrowRight size={14}/></em></button></div></section>
+      <section className="teacher-review"><header><div><span>REVIEW QUEUE</span><h2>今日待处理</h2></div><small>点击记录进入对应审核环节</small></header><div><button onClick={onOpenCorpus}><b>语料候选</b><span>等待审核学生自主投稿的表达</span><em>去审核 <ArrowRight size={14}/></em></button><button onClick={() => { setFeedbackSubmitted(false); setActivePanel("review"); }}><b>教师评价</b><span>{draft?.status === "submitted" ? "Writer 01 · 学生提交稿" : "暂无学生提交稿"}</span><em>去反馈 <ArrowRight size={14}/></em></button><button onClick={() => { setGalleryDecision(null); setActivePanel("gallery"); }}><b>展廊推荐</b><span>{draft?.status === "submitted" ? "Writer 01 · 待确认作品" : "暂无待推荐作品"}</span><em>去确认 <ArrowRight size={14}/></em></button></div></section>
     </main>
-    {corpusOpen && <div className="modal-backdrop corpus-backdrop" onMouseDown={closeCorpus}><section className="modal corpus-modal" onMouseDown={event=>event.stopPropagation()}><ExpressionBank onClose={closeCorpus} draft={draft} teacherMode/></section></div>}
-    {activePanel && <div className="modal-backdrop teacher-tool-backdrop" onMouseDown={() => setActivePanel(null)}><section className="teacher-tool-modal" onMouseDown={event => event.stopPropagation()}><header><div><span>{activePanel === "assessment" ? "ASSESSMENT WORKFLOW" : activePanel === "review" ? "TEACHER FEEDBACK" : activePanel === "progress" ? "CLASS PROGRESS" : "GALLERY REVIEW"}</span><h2>{activePanel === "assessment" ? "评价流程" : activePanel === "review" ? "作文评价" : activePanel === "progress" ? "班级学习进度" : "展廊作品确认"}</h2></div><button onClick={() => setActivePanel(null)} aria-label="关闭"><X/></button></header>{activePanel === "assessment" ? <div className="assessment-flow"><article><b>01</b><div><strong>AI语言检查</strong><p>定位拼写、语法与表达问题，并给出修改理由。</p></div></article><article><b>02</b><div><strong>学生审辨</strong><p>判断建议是否必要、是否保留原意，并选择接受、拒绝或重写。</p></div></article><article><b>03</b><div><strong>同伴反馈</strong><p>从情节连贯、人物行为与阅读体验提供具体建议。</p></div></article><article><b>04</b><div><strong>教师评价</strong><p>关注立意、逻辑、语篇质量与后续学习方向。</p></div></article></div> : activePanel === "review" ? <div className="teacher-feedback-form"><FullTeacherSubmission draft={draft}/><div className="feedback-checks"><label><input type="checkbox"/> 情节与原文线索连贯</label><label><input type="checkbox"/> 人物行为符合语境</label><label><input type="checkbox"/> 两段衔接自然完整</label><label><input type="checkbox"/> 语言表达准确得体</label></div><label className="feedback-comment"><span>教师评语</span><textarea value={teacherFeedback} onChange={event => setTeacherFeedback(event.target.value)} placeholder="写下具体、可操作的修改建议……"/></label>{feedbackSubmitted ? <strong className="gallery-review-result">教师评语已提交，学生端将收到修改建议。</strong> : <div className="feedback-actions"><button onClick={() => setTeacherFeedback("")}>清空</button><button disabled={!teacherFeedback.trim()} onClick={() => setFeedbackSubmitted(true)}>提交评语</button></div>}</div> : activePanel === "progress" ? <div className="class-progress"><div><span>语篇理解</span><i><b style={{width:"91%"}}/></i><strong>31 / 34</strong></div><div><span>自主续写</span><i><b style={{width:"68%"}}/></i><strong>23 / 34</strong></div><div><span>范文参考</span><i><b style={{width:"53%"}}/></i><strong>18 / 34</strong></div><div><span>匿名展廊</span><i><b style={{width:"35%"}}/></i><strong>12 / 34</strong></div></div> : <div className="gallery-review-panel"><span>WRITER 08 · HOLES IN THE FENCE</span><blockquote>“Looking at the small holes left in the fence, Matt finally understood that angry words could leave marks even after an apology.”</blockquote><p>确认作品是否逻辑连贯、表达得体，并适合作为班级互评范例。</p>{galleryDecision ? <strong className="gallery-review-result">{galleryDecision === "recommended" ? "已推荐至匿名展廊" : "已退回修改，并保留教师建议"}</strong> : <div><button onClick={() => setGalleryDecision("returned")}>退回修改</button><button onClick={() => setGalleryDecision("recommended")}>确认推荐</button></div>}</div>}</section></div>}
+    {corpusOpen && <div className="modal-backdrop corpus-backdrop" onMouseDown={closeCorpus}><section className="modal corpus-modal" onMouseDown={event=>event.stopPropagation()}><ExpressionBank onClose={closeCorpus} teacherMode/></section></div>}
+    {activePanel && <div className="modal-backdrop teacher-tool-backdrop" onMouseDown={() => setActivePanel(null)}><section className="teacher-tool-modal" onMouseDown={event => event.stopPropagation()}>
+      <header><div><span>{activePanel === "assessment" ? "ASSESSMENT WORKFLOW" : activePanel === "review" ? "TEACHER FEEDBACK" : activePanel === "progress" ? "CLASS PROGRESS" : "GALLERY REVIEW"}</span><h2>{activePanel === "assessment" ? "评价流程" : activePanel === "review" ? "作文评价" : activePanel === "progress" ? "班级学习进度" : "展廊作品确认"}</h2></div><button onClick={() => setActivePanel(null)} aria-label="关闭"><X/></button></header>
+      {activePanel === "assessment" ? <div className="assessment-flow"><article><b>01</b><div><strong>学生自评</strong><p>依据续写要求检查情节衔接、段首句承接、语言表达与主题意义。</p></div></article><article><b>02</b><div><strong>同伴反馈</strong><p>以读者视角指出情节是否合理、人物行为是否可信，并提供具体建议。</p></div></article><article><b>03</b><div><strong>教师评价</strong><p>结合课程标准，从内容、语言、结构和思维品质给予专业指导。</p></div></article></div>
+      : activePanel === "review" ? <div className="teacher-feedback-form"><FullTeacherSubmission draft={draft}/><div className="feedback-checks"><label><input type="checkbox"/> 内容：续写紧扣原文，情节完整合理</label><label><input type="checkbox"/> 结构：两段承接自然，语篇连贯</label><label><input type="checkbox"/> 语言：表达准确、得体且有一定丰富性</label><label><input type="checkbox"/> 思维：人物行为可信，主题意义积极</label></div><label className="feedback-comment"><span>教师评语</span><textarea value={teacherFeedback} onChange={event => setTeacherFeedback(event.target.value)} placeholder="先肯定具体优点，再指出问题，并给出可操作的修改建议……"/></label>{feedbackSubmitted ? <strong className="gallery-review-result">教师评语已提交，学生端将收到修改建议。</strong> : <div className="feedback-actions"><button onClick={() => setTeacherFeedback("")}>清空</button><button disabled={!teacherFeedback.trim()} onClick={() => setFeedbackSubmitted(true)}>提交评语</button></div>}</div>
+      : activePanel === "progress" ? <div className="class-progress"><div><span>语篇理解</span><i><b style={{width:"91%"}}/></i><strong>31 / 34</strong></div><div><span>八步框架</span><i><b style={{width:"79%"}}/></i><strong>27 / 34</strong></div><div><span>自主续写</span><i><b style={{width:"68%"}}/></i><strong>23 / 34</strong></div><div><span>范文参考</span><i><b style={{width:"53%"}}/></i><strong>18 / 34</strong></div><div><span>匿名展廊</span><i><b style={{width:"35%"}}/></i><strong>12 / 34</strong></div></div>
+      : <div className="gallery-review-panel">{draft?.status === "submitted" && draft.content.trim() ? <><span>WRITER 01 · 学生提交稿</span><blockquote>{draft.content}</blockquote><p>根据学生真实提交的作品，确认其内容适合作为班级互评范例。</p>{galleryDecision ? <strong className="gallery-review-result">{galleryDecision === "recommended" ? "已推荐至匿名展廊" : "已退回修改，并保留教师建议"}</strong> : <div><button onClick={() => setGalleryDecision("returned")}>退回修改</button><button onClick={() => setGalleryDecision("recommended")}>确认推荐</button></div>}</> : <div className="empty-gallery"><h4>暂无待推荐作品</h4><p>学生提交续写后，真实作品会显示在这里。</p></div>}</div>}
+    </section></div>}
   </div>;
 }
 
