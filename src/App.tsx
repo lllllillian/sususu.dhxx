@@ -75,7 +75,6 @@ export default function App() {
   const [role, setRole] = useState<"student" | "teacher">("student");
   const [questOpen, setQuestOpen] = useState(false);
   const [questProgress, setQuestProgress] = useLocalStorage<string[]>("storyforge-quest-progress-v3", []);
-  const [victoryLevel, setVictoryLevel] = useState<number | null>(null);
   const [libraryView, setLibraryView] = useState(false);
   const [storyIndex, setStoryIndex] = useState(0);
   const [stage, setStage] = useState<(typeof stages)[number]>("语篇与八步故事树");
@@ -96,11 +95,20 @@ export default function App() {
   const completeQuest = (index: number) => {
     const key = questKey(index);
     if (!questProgress.includes(key)) setQuestProgress([...questProgress, key]);
-    setVictoryLevel(index);
   };
   const openQuest = (index: number) => {
     setStage(stages[index]);
     setQuestOpen(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  };
+  const goToNextQuest = () => {
+    completeQuest(stageIndex);
+    if (stageIndex < stages.length - 1) {
+      setStage(stages[stageIndex + 1]);
+      setQuestOpen(true);
+    } else {
+      setQuestOpen(false);
+    }
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
   const progress = Math.round((completedLevels.filter(Boolean).length / stages.length) * 100);
@@ -164,6 +172,7 @@ export default function App() {
             <div className="retro-menubar"><span>File</span><span>Edit</span><span>View</span><span>Quest</span><span>Help</span></div>
             <div className="quest-page__header"><span>MISSION {String(stageIndex + 1).padStart(2,"0")}</span><strong>{stage}</strong><small>各学习部分均可自由进入，完成后会记录学习进度。</small></div>
             {content}
+            <div className="quest-next"><span>{stageIndex < stages.length - 1 ? `NEXT · ${stages[stageIndex + 1]}` : "JOURNEY COMPLETE"}</span><button onClick={goToNextQuest}>{stageIndex < stages.length - 1 ? <>进入下一关 <ArrowRight size={18}/></> : <>完成并返回学习地图 <ArrowRight size={18}/></>}</button></div>
           </>}
         </div>
       </section>}
@@ -173,7 +182,6 @@ export default function App() {
 
     {libraryOpen && <div className="modal-backdrop corpus-backdrop" onMouseDown={()=>setLibraryOpen(false)}><section className="modal corpus-modal" onMouseDown={e=>e.stopPropagation()}><ExpressionBank onClose={()=>setLibraryOpen(false)}/></section></div>}
     {accountView && <div className="modal-backdrop" onMouseDown={()=>setAccountView(null)}><section className="modal account-modal" onMouseDown={e=>e.stopPropagation()}><button className="modal-close" onClick={()=>setAccountView(null)} aria-label="关闭"><X/></button>{accountView === "record" ? <><span className="eyebrow">LEARNING RECORD</span><h2>我的学习记录</h2><div className="record-summary"><div><strong>3</strong><span>已读语篇</span></div><div><strong>68%</strong><span>平均完成度</span></div><div><strong>7</strong><span>收藏表达</span></div></div><div className="account-list">{stories.map((item,index)=><button key={item.id} onClick={()=>{switchStory(index);setAccountView(null);document.querySelector("#workshop")?.scrollIntoView({behavior:"smooth"})}}><span>0{item.id}</span><div><strong>{item.label}</strong><small>{index===0?"学习中 · 40%":"尚未开始"}</small></div><ArrowRight size={18}/></button>)}</div></> : <><span className="eyebrow">MY DRAFTS</span><h2>草稿箱</h2><div className="account-list"><button onClick={()=>{switchStory(0);switchStage("自主续写");setAccountView(null)}}><span>01</span><div><strong>The Lantern at the Station</strong><small>续写草稿 · 刚刚编辑</small></div><ArrowRight size={18}/></button><div className="empty-draft"><PenLine/><p>其余语篇还没有草稿</p><small>进入自主续写后，草稿会自动保存。</small></div></div></>}</section></div>}
-    {victoryLevel !== null && <VictoryOverlay level={victoryLevel} onContinue={() => { const next = victoryLevel + 1; setVictoryLevel(null); if (next < stages.length) { setStage(stages[next]); setQuestOpen(true); } else { setQuestOpen(false); } window.scrollTo({ top: 0, behavior: "smooth" }); }} onMap={() => { setVictoryLevel(null); setQuestOpen(false); window.scrollTo({ top: 0, behavior: "smooth" }); }} />}
   </div>;
 }
 function StoryLibrary({ onBack, onSelect }: { onBack: () => void; onSelect: (index: number) => void }) {
