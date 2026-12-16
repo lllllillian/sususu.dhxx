@@ -68,7 +68,7 @@ const stories: Story[] = [
   }
 ];
 
-const stages = ["语篇理解", "八步框架搭建", "自主续写", "范文参考", "匿名展廊"] as const;
+const stages = ["语篇与八步故事树", "自主续写", "范文参考", "匿名展廊"] as const;
 
 export default function App() {
   const [hasStarted, setHasStarted] = useState(false);
@@ -78,7 +78,7 @@ export default function App() {
   const [victoryLevel, setVictoryLevel] = useState<number | null>(null);
   const [libraryView, setLibraryView] = useState(false);
   const [storyIndex, setStoryIndex] = useState(0);
-  const [stage, setStage] = useState<(typeof stages)[number]>("语篇理解");
+  const [stage, setStage] = useState<(typeof stages)[number]>("语篇与八步故事树");
   const [checked, setChecked] = useState<boolean[]>([false, false, false, false]);
   const [menuOpen, setMenuOpen] = useState(false);
   const [libraryOpen, setLibraryOpen] = useState(false);
@@ -99,17 +99,16 @@ export default function App() {
     setVictoryLevel(index);
   };
   const openQuest = (index: number) => {
-    if (index > 0 && !completedLevels[index - 1]) return;
     setStage(stages[index]);
     setQuestOpen(true);
     window.scrollTo({ top: 0, behavior: "smooth" });
   };
-  const progress = Math.round((checked.filter(Boolean).length / checked.length) * 100);
+  const progress = Math.round((completedLevels.filter(Boolean).length / stages.length) * 100);
   const awardFlower=(id:string,amount=1)=>{if(awarded.includes(id))return false;setAwarded([...awarded,id]);setFlowers(flowers+amount);setFlowerPop(true);window.setTimeout(()=>setFlowerPop(false),900);return true};
 
   useEffect(() => {
     setChecked([false, false, false, false]);
-    setStage("语篇理解"); setPromptIndex(0);
+    setStage("语篇与八步故事树"); setPromptIndex(0);
     try { setCurrentDraft(JSON.parse(localStorage.getItem(`storyforge-draft-v${story.version}-${story.id}`) || "null")); } catch { setCurrentDraft(null); }
   }, [storyIndex]);
 
@@ -127,19 +126,14 @@ export default function App() {
   const switchStage = (nextStage: (typeof stages)[number]) => setStage(nextStage);
 
   const content = useMemo(() => {
-    if (stage === "语篇理解") return <Reading story={story} checked={checked} setChecked={setChecked} prompt={story.prompts[promptIndex % story.prompts.length]} nextPrompt={() => setPromptIndex(v => v + 1)} awardFlower={awardFlower} />;
-    if (stage === "八步框架搭建") return <EightStepFramework story={story} onComplete={() => completeQuest(1)} />;
+    if (stage === "语篇与八步故事树") return <EightStepFramework story={story} onComplete={() => completeQuest(0)} />;
     if (stage === "自主续写") return <IndependentWriting story={story} writingOpenings={story.writingOpenings} onDraftChange={setCurrentDraft} onGoToGallery={() => setStage("匿名展廊")} />;
-    if (stage === "范文参考") return <><ModelEssayPanel storyId={story.id} draft={currentDraft} /><QuestCompleteButton label="完成范文研读" onComplete={() => completeQuest(3)} /></>;
-    return <><AnonymousGallery storyId={story.id} draft={currentDraft} onGoToWriting={() => setStage("自主续写")} awardFlowers={awardFlower} /><QuestCompleteButton label="完成作品分享" onComplete={() => completeQuest(4)} /></>;
+    if (stage === "范文参考") return <><ModelEssayPanel storyId={story.id} draft={currentDraft} /><QuestCompleteButton label="完成范文研读" onComplete={() => completeQuest(2)} /></>;
+    return <><AnonymousGallery storyId={story.id} draft={currentDraft} onGoToWriting={() => setStage("自主续写")} awardFlowers={awardFlower} /><QuestCompleteButton label="完成作品分享" onComplete={() => completeQuest(3)} /></>;
   }, [stage, story, checked, promptIndex, currentDraft,flowers,awarded,questProgress]);
 
   useEffect(() => {
-    if (role === "student" && questOpen && stageIndex === 0 && checked.every(Boolean) && !completedLevels[0]) completeQuest(0);
-  }, [checked, role, questOpen, stageIndex]);
-
-  useEffect(() => {
-    if (role === "student" && questOpen && stageIndex === 2 && currentDraft?.status === "submitted" && !completedLevels[2]) completeQuest(2);
+    if (role === "student" && questOpen && stageIndex === 1 && currentDraft?.status === "submitted" && !completedLevels[1]) completeQuest(1);
   }, [currentDraft?.status, role, questOpen, stageIndex]);
 
   if (!hasStarted) return <><WordLookupText text="" /><StartScreen onStart={selectedRole => { setRole(selectedRole); setHasStarted(true); }} /></>;
@@ -168,7 +162,7 @@ export default function App() {
           {loading ? <div className="loading"><span/><p>正在翻到下一篇语篇…</p></div> : <>
             <div className="retro-titlebar"><span>StoryForge.exe — Mission {String(stageIndex + 1).padStart(2,"0")}</span><div><i>_</i><i>□</i><i>×</i></div></div>
             <div className="retro-menubar"><span>File</span><span>Edit</span><span>View</span><span>Quest</span><span>Help</span></div>
-            <div className="quest-page__header"><span>MISSION {String(stageIndex + 1).padStart(2,"0")}</span><strong>{stage}</strong><small>完成本关任务后将解锁 Victory 奖励与下一关。</small></div>
+            <div className="quest-page__header"><span>MISSION {String(stageIndex + 1).padStart(2,"0")}</span><strong>{stage}</strong><small>各学习部分均可自由进入，完成后会记录学习进度。</small></div>
             {content}
           </>}
         </div>
@@ -224,21 +218,21 @@ function StartScreen({ onStart }: { onStart: (role: "student" | "teacher") => vo
 }
 
 function StudentQuestMap({ stages: questStages, completed, onSelect }: { stages: typeof stages; completed: boolean[]; onSelect: (index: number) => void }) {
-  const labels = ["阅读营地", "八步故事树", "续写工坊", "范文塔楼", "作品广场"];
-  const landmarks = ["⛺", "🌳", "✎", "🏰", "★"];
+  const labels = ["语篇与八步故事树", "续写工坊", "范文塔楼", "作品广场"];
+  const landmarks = ["🌳", "✎", "🏰", "★"];
   return <section className="quest-map retro-desktop" aria-label="学生闯关地图">
     <div className="quest-map__window retro-window"><div className="retro-titlebar"><span>My Story Journey</span><div><i>_</i><i>□</i><i>×</i></div></div><div className="retro-menubar"><span>File</span><span>Edit</span><span>View</span><span>Mission</span><span>Help</span></div>
-    <div className="quest-map__intro"><span>STUDENT QUEST · 学生闯关模式</span><h1>故事岛探险地图</h1><p>从海边码头出发，沿着线索小径解锁五个读后续写任务。</p></div>
+    <div className="quest-map__intro"><span>STUDENT QUEST · 自主学习模式</span><h1>故事岛学习地图</h1><p>四个学习部分均可自由进入，不再要求按照固定顺序完成。</p></div>
     <div className="quest-map__viewport">
-      <div className="quest-island" aria-label="故事岛五关任务路线">
+      <div className="quest-island" aria-label="故事岛四个学习部分">
         <div className="quest-island__waterfall waterfall--left"/><div className="quest-island__waterfall waterfall--right"/>
         <div className="quest-island__river"/><div className="quest-island__lake"/><div className="quest-island__bridge">▤</div>
         <div className="quest-island__trees trees--one">♣♣♣</div><div className="quest-island__trees trees--two">♣♣</div><div className="quest-island__trees trees--three">♣♣♣</div>
         <svg className="quest-route" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M51 92 C34 86 26 77 31 67 S67 64 68 52 S34 47 39 35 S64 30 52 17"/></svg>
         <span className="quest-island__start">⚓ START</span>
-        {questStages.map((item,index)=>{const unlocked=index===0||completed[index-1];return <button key={item} disabled={!unlocked} className={`quest-node quest-node--${index+1} ${completed[index]?"complete":""} ${unlocked&&!completed[index]?"current":""}`} onClick={()=>onSelect(index)} aria-label={`${labels[index]}：${unlocked?item:"尚未解锁"}`}><span className="quest-node__landmark">{landmarks[index]}</span><i>{completed[index]?<Check size={16}/>:unlocked?index+1:"🔒"}</i><span className="quest-node__label"><strong>{labels[index]}</strong><small>{unlocked?item:"完成上一关后解锁"}</small></span>{unlocked&&!completed[index]&&<span className="quest-map__companions"><span><img src={pixelCompanionBlack} alt="像素学习搭档一"/></span><span><img src={pixelCompanionPink} alt="像素学习搭档二"/></span></span>}</button>})}
+        {questStages.map((item,index)=><button key={item} className={`quest-node quest-node--${index+1} ${completed[index]?"complete":""} ${!completed[index]?"current":""}`} onClick={()=>onSelect(index)} aria-label={`${labels[index]}：可自由进入`}><span className="quest-node__landmark">{landmarks[index]}</span><i>{completed[index]?<Check size={16}/>:index+1}</i><span className="quest-node__label"><strong>{labels[index]}</strong><small>{item}</small></span></button>)}
       </div>
-      <aside className="quest-map__legend"><b>MAP LEGEND</b><span><i className="legend-current"/>当前任务</span><span><i className="legend-complete"/>已经通关</span><span><i className="legend-locked"/>等待解锁</span></aside>
+      <aside className="quest-map__legend"><b>MAP LEGEND</b><span><i className="legend-current"/>可以进入</span><span><i className="legend-complete"/>已经完成</span></aside>
     </div>
     <div className="retro-statusbar"><span>Ready</span><span>{completed.filter(Boolean).length} / {questStages.length} missions cleared</span></div></div>
   </section>;
@@ -261,11 +255,11 @@ function EightStepFramework({ story, onComplete }: { story: Story; onComplete: (
   ];
   const [answers, setAnswers] = useLocalStorage<string[]>(`storyforge-eight-step-${story.id}`, Array(8).fill(""));
   const finished = answers.every(answer => answer.trim().length > 0);
-  return <div className="eight-step-framework"><header><span>EIGHT-POINT STORY ARC · 八步写作法</span><h3>先搭故事骨架，再开始续写</h3><p>前几步从原文中寻找，后几步结合段首句推导，让续写沿着原文的因果链自然发展。</p></header><div className="eight-step-grid">{steps.map(([number,title,prompt],index)=><label key={title}><b>{number}</b><strong>{title}</strong><span>{prompt}</span><textarea value={answers[index] || ""} onChange={event=>setAnswers(answers.map((answer,answerIndex)=>answerIndex===index?event.target.value:answer))} placeholder={index<4?"从原文提取关键信息……":"结合原文与段首句进行推导……"}/></label>)}</div><div className="quest-complete"><span>FRAMEWORK CHECK</span><h3>{finished ? "八个步骤已经完成，可以进入自主续写" : "请先完成八个步骤的故事骨架"}</h3><button disabled={!finished} onClick={onComplete}><Sparkles size={17}/>完成框架搭建并领取奖励</button></div></div>;
+  return <div className="eight-step-framework"><section className="story-tree-passage"><span>SOURCE PASSAGE · 原文语篇</span><h3>{story.title}</h3>{story.paragraphs.map((paragraph,index)=><p key={index}>{paragraph}</p>)}{story.writingOpenings&&<div className="required-openings"><span>CONTINUATION OPENINGS · 续写段首句</span><p><b>Paragraph 1</b>{story.writingOpenings[0]}</p><p><b>Paragraph 2</b>{story.writingOpenings[1]}</p></div>}</section><header><span>EIGHT-POINT STORY ARC · 八步故事树</span><h3>阅读语篇，搭建八步故事树</h3><p>前四步从上方原文中提取，后四步结合原文与段首句推导。</p></header><div className="eight-step-grid">{steps.map(([number,title,prompt],index)=><label key={title}><b>{number}</b><strong>{title}</strong><span>{prompt}</span><textarea value={answers[index] || ""} onChange={event=>setAnswers(answers.map((answer,answerIndex)=>answerIndex===index?event.target.value:answer))} placeholder={index<4?"从原文提取关键信息……":"结合原文与段首句进行推导……"}/></label>)}</div><div className="quest-complete"><span>FRAMEWORK CHECK</span><h3>{finished ? "八个步骤已经完成，可以进入自主续写" : "可按自己的节奏完成八步故事树"}</h3><button disabled={!finished} onClick={onComplete}><Sparkles size={17}/>完成故事树并记录进度</button></div></div>;
 }
 
 function VictoryOverlay({ level, onContinue, onMap }: { level: number; onContinue: () => void; onMap: () => void }) {
-  const rewards = ["阅读证据徽章", "故事架构师徽章", "独立写作者徽章", "范文观察者徽章", "故事分享者徽章"];
+  const rewards = ["故事架构师徽章", "独立写作者徽章", "范文观察者徽章", "故事分享者徽章"];
   const hasNext = level < stages.length - 1;
   return <div className="victory-overlay" role="dialog" aria-modal="true"><div className="victory-confetti" aria-hidden="true">{Array.from({length:18},(_,index)=><i key={index}/>)}</div><section className="victory-card retro-window"><div className="retro-titlebar"><span>Victory.exe</span><div><i>×</i></div></div><span className="victory-label">VICTORY!</span><div className="victory-avatars"><img src={pixelCompanionBlackCutout} alt="正在跳舞庆祝的像素学习搭档一"/><b>★</b><img src={pixelCompanionPinkCutout} alt="正在跳舞庆祝的像素学习搭档二"/></div><p>LEVEL {level + 1} CLEARED</p><h2>{rewards[level]}已解锁</h2><small>{hasNext ? `下一关「${stages[level + 1]}」现在可以进入。` : "全部关卡完成，故事旅程圆满通关！"}</small><div className="victory-actions"><button className="victory-primary" onClick={onContinue}>{hasNext ? <>进入下一关 <ArrowRight size={18}/></> : "完成全部旅程"}</button><button onClick={onMap}>返回关卡地图</button></div></section></div>;
 }
